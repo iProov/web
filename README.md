@@ -1100,7 +1100,15 @@ on:
 - `requires_iframe_bridge` — device motion cannot be delivered to this frame, so the claim must be
   handed to a top-level tab. See [Iframe Bridge](#-iframe-bridge).
 
-The `is_native_bridge` property will be exposed on support checker events if the checker detects that `iProovNativeBridgeInfo` exists within the global scope. This variable is injected automatically by the native SDK. In this case, the browser support and permission checks are cast to `true` as we won't be using the browser to iProov.
+The `is_native_bridge` property is `true` on support checker events when the checker finds the
+[Native bridge](#-native-bridge) that the native SDK installs in the WebView: `window.iProovNativeBridge`
+on Android, or the `window.webkit.messageHandlers.iProovNativeBridge` message handler on iOS. In this
+case, the browser support and permission checks are cast to `true`, as the browser is not used to iProov.
+
+The checker looks for the bridge once, when it is created, and keeps that result. `<iproov-me>` runs its
+own check the same way when it initialises. The native app must therefore install the bridge before the
+page creates the support checker or the `<iproov-me>` element, because a bridge installed later is not
+detected.
 
 Using the support checker is the best and canonical way to detect whether the user's browser supports the SDK.
 
