@@ -2,7 +2,7 @@ import Hapi from "@hapi/hapi";
 import Inert from "@hapi/inert";
 import { fileURLToPath } from "url";
 import { dirname, resolve } from "path";
-import { PlatformAPI, requestToAPIMapper } from "./platform.js";
+import { PlatformAPI, dispatchClaim } from "./platform.js";
 
 import { configure } from "./config.js";
 
@@ -30,7 +30,6 @@ async function init() {
   server.route({
     method: "GET",
     path: "/{param*}",
-    options: { cors: { origin: ["*"] } },
     handler: {
       directory: {
         path: resolve(__dirname, "static"),
@@ -42,14 +41,9 @@ async function init() {
   server.route({
     method: "POST",
     path: "/api/claim/{claimMode}/{claimAction}",
-    options: { cors: { origin: ["*"] } },
     handler: async (request, h) => {
-      const { claimMode, claimAction } = request.params;
       try {
-        return await platform[claimAction](
-          claimMode,
-          requestToAPIMapper[claimAction](request)
-        );
+        return await dispatchClaim(platform, request, h);
       } catch (e) {
         console.error("Unhandled: %s", e.message);
         throw e;
@@ -63,11 +57,7 @@ async function init() {
 
   await server.start();
 
-  console.log(
-    "iProov tokens will be created on %s with API_KEY %s",
-    BASE_URL,
-    API_KEY
-  );
+  console.log("iProov tokens will be created on %s", BASE_URL);
   console.log(
     "Web SDK example available at %s",
     "http://localhost:" + EXAMPLE_SERVER_PORT

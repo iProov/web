@@ -33,12 +33,12 @@ export function configure(env) {
   }
 
   if (!PORT) {
-    // This is the internal container port that the EXAMPLE_SERVER_PORT should map to. Best left at 80.
-    PORT = 80;
+    // The image runs as a non-root user, which a runtime may not let bind a port below 1024.
+    PORT = 8080;
   }
   if (!EXAMPLE_SERVER_PORT) {
-    console.warn("EXAMPLE_SERVER_PORT not specified, using port 80.");
-    EXAMPLE_SERVER_PORT = 80;
+    console.warn("EXAMPLE_SERVER_PORT not specified, using port 8080.");
+    EXAMPLE_SERVER_PORT = 8080;
   }
   if (errors.length) {
     console.error("Configuration problems detected:");
