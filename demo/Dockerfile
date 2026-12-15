@@ -1,9 +1,6 @@
 # BASE
 FROM node:18-alpine as base
 
-ARG NPM_ACCESS_TOKEN="${NPM_ACCESS_TOKEN}"
-ENV NPM_ACCESS_TOKEN $NPM_ACCESS_TOKEN
-
 
 # INSTALLER
 FROM base as installer
@@ -17,19 +14,13 @@ COPY ./yarn.lock ./yarn.lock
 # 1. install server deps
 RUN yarn install --ignore-scripts --frozen-lockfile
 
-# XXX:NOTE: There are no npm build for the FE app
-# 2. install separately only web-sdk in "static" as static module
-RUN npm config set '//registry.npmjs.org/:_authToken' "${NPM_ACCESS_TOKEN}"
-RUN cd src/static && yarn install --ignore-scripts --frozen-lockfile
-
-
-# BUILDER
-FROM base as builder
-
-WORKDIR /app
-
-# There are no build for the server - just copy what is required
-COPY --from=installer /app .
+# 2. install only the Web SDK in "static", as a static module.
+# The registry token arrives as a build secret and .npmrc is removed in the same layer, so neither reaches an image.
+RUN --mount=type=secret,id=npm_token,required=true \
+    printf '//registry.npmjs.org/:_authToken=%s\n' "$(cat /run/secrets/npm_token)" > /root/.npmrc \
+    && cd src/static \
+    && yarn install --ignore-scripts --frozen-lockfile \
+    && rm /root/.npmrc
 
 
 # RUNNER
@@ -37,6 +28,8 @@ FROM base as runner
 
 WORKDIR /app
 
-COPY --from=builder /app .
+COPY --from=installer /app .
 
-CMD yarn start
+USER node
+
+CMD ["yarn", "start"]

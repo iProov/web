@@ -59,7 +59,7 @@ export class PlatformAPI {
         error_description: "You must provide a user_id to create a token.",
       };
     }
-    this.logger.info(`Creating ${assuranceType} ${mode} token for ${userId}`);
+    this.logger.info(`Creating ${assuranceType} ${mode} token`);
     return this.unpack(
       superagent
         .post(this.apiUrl(`claim/${mode}/token`))
@@ -74,9 +74,9 @@ export class PlatformAPI {
     );
   }
 
-  async validate(mode, options = { userId, token }) {
+  async validate(mode, options = {}) {
     const { userId, token } = options;
-    this.logger.info(`Validating ${mode} for ${userId} - token: ${token}`);
+    this.logger.info(`Validating ${mode}`);
     return this.unpack(
       superagent
         .post(this.apiUrl(`claim/${mode}/validate`))
@@ -93,20 +93,39 @@ export class PlatformAPI {
   }
 }
 
-/**
- * Map Hapi request payloads to PlatformAPI method arguments
- */
-export const requestToAPIMapper = Object.freeze({
-  token(request) {
-    return {
-      userId: request.payload.user_id,
-      assuranceType: request.payload.assurance_type || "genuine_presence",
-    };
-  },
-  validate(request) {
-    return {
-      token: request.payload.token,
-      userId: request.payload.user_id,
-    };
-  },
-});
+// Keep these as Set/Map lookups: indexing an object with a URL segment reaches Object.prototype members,
+// and `valueOf` would return the PlatformAPI instance, API key and secret included.
+const CLAIM_MODES = new Set(["enrol", "verify"]);
+
+const CLAIM_ACTIONS = new Map([
+  [
+    "token",
+    (platform, mode, payload) =>
+      platform.token(mode, {
+        userId: payload.user_id,
+        assuranceType: payload.assurance_type || "genuine_presence",
+      }),
+  ],
+  [
+    "validate",
+    (platform, mode, payload) =>
+      platform.validate(mode, {
+        token: payload.token,
+        userId: payload.user_id,
+      }),
+  ],
+]);
+
+export async function dispatchClaim(platform, request, h) {
+  const { claimMode, claimAction } = request.params;
+  const action = CLAIM_ACTIONS.get(claimAction);
+  if (!action || !CLAIM_MODES.has(claimMode)) {
+    return h
+      .response({
+        error: "Not Found",
+        error_description: "Unknown claim mode or action",
+      })
+      .code(404);
+  }
+  return action(platform, claimMode, request.payload ?? {});
+}
